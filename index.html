@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Laporan Keuangan Eby PlayStation</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --wa: #25D366;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 480px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 4px; text-align: center; }
+    .subtitle { text-align: center; color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 10px 6px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+      background: #334155;
+      color: var(--text);
+    }
+    .active-pendapatan { background: var(--green); color: #052e16; }
+    .active-pengeluaran { background: var(--red); color: #fff; }
+    .active-kasbon { background: var(--amber); color: #451a03; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    textarea { resize: vertical; min-height: 60px; }
+    .btn-submit {
+      width: 100%;
+      margin-top: 16px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .btn-rekap {
+      padding: 10px;
+      border: none;
+      border-radius: 10px;
+      background: #334155;
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-wa {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: var(--wa);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    .rekap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .stat {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .stat small { color: var(--muted); font-size: 0.75rem; display: block; }
+    .stat strong { font-size: 0.95rem; }
+    .span-2 { grid-column: span 2; }
+    #statusMsg { text-align: center; font-size: 0.85rem; margin-top: 10px; min-height: 20px; }
+    .kasbon-list {
+      grid-column: span 2;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      color: var(--amber);
+    }
+  </style>
+</head>
+<body>
+
+  <h1>💼 Keuangan Eby PlayStation</h1>
+  <div class="subtitle">Pendapatan • Pengeluaran • Kasbon Karyawan</div>
+
+  <div class="card">
+    <div class="tabs">
+      <button type="button" id="btnPendapatan" class="tab-btn active-pendapatan" onclick="setJenis('PENDAPATAN')">💰 Pendapatan</button>
+      <button type="button" id="btnPengeluaran" class="tab-btn" onclick="setJenis('PENGELUARAN')">🔴 Pengeluaran</button>
+      <button type="button" id="btnKasbon" class="tab-btn" onclick="setJenis('KASBON')">🟡 Kasbon</button>
+    </div>
+
+    <label id="lblKategori">Sumber Pendapatan</label>
+    <input type="text" id="kategori" value="Omzet Rental PS" />
+
+    <label id="lblKeterangan">Keterangan</label>
+    <textarea id="keterangan" placeholder="Contoh: Shift malam / Listrik token / Service stik"></textarea>
+
+    <label>Nominal (Rp)</label>
+    <input type="number" id="nominal" placeholder="Contoh: 250000" inputmode="numeric" />
+
+    <label>Dicatat oleh</label>
+    <input type="text" id="penginput" placeholder="Nama Anda / Karyawan" />
+
+    <button class="btn-submit" id="btnSimpan" onclick="simpanData()">💾 Simpan ke Google Sheets</button>
+    <div id="statusMsg"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <button class="btn-rekap" onclick="muatRekap('HARI')">📊 Rekap Hari Ini</button>
+      <button class="btn-rekap" onclick="muatRekap('BULAN')">📅 Rekap Bulan Ini</button>
+    </div>
+
+    <div class="rekap-grid" id="rekapArea" style="display:none;">
+      <div class="stat">
+        <small>🟢 Pendapatan</small>
+        <strong id="rPendapatan" style="color:var(--green)">Rp0</strong>
+      </div>
+      <div class="stat">
+        <small>🔴 Pengeluaran</small>
+        <strong id="rPengeluaran" style="color:var(--red)">Rp0</strong>
+      </div>
+      <div class="stat span-2">
+        <small>🟡 Total Kasbon Karyawan</small>
+        <strong id="rKasbon" style="color:var(--amber)">Rp0</strong>
+      </div>
+      <div class="kasbon-list" id="rKasbonList" style="display:none;"></div>
+      <div class="stat span-2" style="border:1px solid #334155;">
+        <small id="rJudul">Sisa Bersih</small>
+        <strong id="rLaba" style="font-size:1.2rem;">Rp0</strong>
+      </div>
+    </div>
+
+    <button class="btn-wa" id="btnWA" style="display:none;" onclick="kirimKeWA()">
+      📲 Kirim Laporan ke WA Owner
+    </button>
+  </div>
+
+  <script>
+    // ====== KONFIGURASI ======
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwvIFykISv7j1AW8rd6VmYHTJIGdFSHg6zgc6VZ-AlaBtIHCW1quKp12ubBD8DJp56Nvw/exec';
+    const WA_OWNER = '6281336559225';
+    // =========================
+
+    let jenisAktif = 'PENDAPATAN';
+    let lastRekapText = '';
+
+    const savedName = localStorage.getItem('eby_penginput');
+    if (savedName) document.getElementById('penginput').value = savedName;
+
+    function setJenis(j) {
+      jenisAktif = j;
+      document.getElementById('btnPendapatan').className = j === 'PENDAPATAN' ? 'tab-btn active-pendapatan' : 'tab-btn';
+      document.getElementById('btnPengeluaran').className = j === 'PENGELUARAN' ? 'tab-btn active-pengeluaran' : 'tab-btn';
+      document.getElementById('btnKasbon').className = j === 'KASBON' ? 'tab-btn active-kasbon' : 'tab-btn';
+
+      const lblKat = document.getElementById('lblKategori');
+      const inpKat = document.getElementById('kategori');
+      const inpKet = document.getElementById('keterangan');
+
+      if (j === 'PENDAPATAN') {
+        lblKat.textContent = 'Sumber Pendapatan';
+        inpKat.value = 'Omzet Rental PS';
+        inpKat.placeholder = 'Contoh: Omzet Rental PS / Shift Pagi';
+        inpKet.placeholder = 'Catatan tambahan (opsional)';
+      } else if (j === 'PENGELUARAN') {
+        lblKat.textContent = 'Jenis Pengeluaran';
+        inpKat.value = '';
+        inpKat.placeholder = 'Contoh: Listrik, Service Stik, Belanja';
+        inpKet.placeholder = 'Isi keterangan pengeluaran secara lengkap';
+      } else if (j === 'KASBON') {
+        lblKat.textContent = 'Nama Karyawan';
+        inpKat.value = '';
+        inpKat.placeholder = 'Ketik nama karyawan yang kasbon';
+        inpKet.placeholder = 'Alasan / keperluan kasbon';
+      }
+    }
+
+    function rupiah(n) {
+      return 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    async function simpanData() {
+      const kategori = document.getElementById('kategori').value.trim();
+      const keterangan = document.getElementById('keterangan').value.trim();
+      const nominal = Number(document.getElementById('nominal').value);
+      const penginput = document.getElementById('penginput').value.trim() || 'Admin';
+      const statusEl = document.getElementById('statusMsg');
+      const btn = document.getElementById('btnSimpan');
+
+      if (!SCRIPT_URL.startsWith('http')) {
+        statusEl.style.color = '#f59e0b';
+        statusEl.textContent = '⚠️ Tempel dulu link /exec Apps Script di SCRIPT_URL.';
+        return;
+      }
+      if (!kategori || isNaN(nominal) || nominal <= 0) {
+        statusEl.style.color = '#f59e0b';
+        statusEl.textContent = '⚠️ Kategori/Nama dan Nominal wajib diisi.';
+        return;
+      }
+
+      localStorage.setItem('eby_penginput', penginput);
+      btn.disabled = true;
+      btn.textContent = '⏳ Menyimpan...';
+      statusEl.textContent = '';
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ jenis: jenisAktif, kategori, keterangan, nominal, penginput })
+        });
+
+        statusEl.style.color = '#10b981';
+        statusEl.textContent = `✅ Tercatat: ${jenisAktif} - ${kategori} (${rupiah(nominal)})`;
+        document.getElementById('keterangan').value = '';
+        document.getElementById('nominal').value = '';
+        if (jenisAktif !== 'PENDAPATAN') document.getElementById('kategori').value = '';
+      } catch (err) {
+        statusEl.style.color = '#ef4444';
+        statusEl.textContent = '❌ Gagal: ' + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan ke Google Sheets';
+      }
+    }
+
+    async function muatRekap(mode) {
+      const statusEl = document.getElementById('statusMsg');
+      if (!SCRIPT_URL.startsWith('http')) {
+        statusEl.style.color = '#f59e0b';
+        statusEl.textContent = '⚠️ Tempel dulu link /exec Apps Script di SCRIPT_URL.';
+        return;
+      }
+
+      statusEl.style.color = '#94a3b8';
+      statusEl.textContent = '⏳ Mengambil rekap...';
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?action=rekap&mode=${mode}`);
+        const data = await res.json();
+        if (data.status !== 'ok') throw new Error(data.message);
+
+        document.getElementById('rekapArea').style.display = 'grid';
+        document.getElementById('btnWA').style.display = 'block';
+        document.getElementById('rPendapatan').textContent = rupiah(data.totalPendapatan);
+        document.getElementById('rPengeluaran').textContent = rupiah(data.totalPengeluaran);
+        document.getElementById('rKasbon').textContent = rupiah(data.totalKasbon);
+        document.getElementById('rLaba').textContent = rupiah(data.labaBersih);
+        document.getElementById('rJudul').textContent =
+          (mode === 'BULAN' ? `Sisa Bersih Bulan Ini (${data.tanggal})` : `Sisa Bersih Hari Ini (${data.tanggal})`) +
+          ` • ${data.jumlahData} catatan`;
+
+        let kasbonLines = '';
+        const listEl = document.getElementById('rKasbonList');
+        const entries = Object.entries(data.daftarKasbon || {});
+        if (entries.length > 0) {
+          listEl.style.display = 'block';
+          listEl.innerHTML = '<strong>Rincian Kasbon:</strong><br>' +
+            entries.map(([nama, jml]) => `• ${nama}: ${rupiah(jml)}`).join('<br>');
+          kasbonLines = '\n*Rincian Kasbon:*\n' +
+            entries.map(([nama, jml]) => `- ${nama}: ${rupiah(jml)}`).join('\n') + '\n';
+        } else {
+          listEl.style.display = 'none';
+        }
+
+        lastRekapText =
+          `📊 *LAPORAN KEUANGAN EBY PLAYSTATION*\n` +
+          `Periode: ${mode === 'BULAN' ? 'Bulan ' : ''}${data.tanggal}\n\n` +
+          `🟢 Pendapatan: ${rupiah(data.totalPendapatan)}\n` +
+          `🔴 Pengeluaran: ${rupiah(data.totalPengeluaran)}\n` +
+          `🟡 Kasbon Karyawan: ${rupiah(data.totalKasbon)}\n` +
+          kasbonLines +
+          `----------------------------\n` +
+          `💰 *Sisa Bersih: ${rupiah(data.labaBersih)}*`;
+
+        statusEl.textContent = '';
+      } catch (err) {
+        statusEl.style.color = '#ef4444';
+        statusEl.textContent = '❌ Gagal memuat rekap: ' + err.message;
+      }
+    }
+
+    function kirimKeWA() {
+      if (!lastRekapText) return;
+      window.open(`https://wa.me/${WA_OWNER}?text=${encodeURIComponent(lastRekapText)}`, '_blank');
+    }
+  </script>
+</body>
+</html>
